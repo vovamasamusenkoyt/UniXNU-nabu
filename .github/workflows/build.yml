@@ -1,0 +1,68 @@
+name: Build UniXNU (nabu)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipsw_url:
+        description: 'Direct URL to iPad_10.2_17.7_21H16_Restore.ipsw or ipsw-21h16-small.zip'
+        required: true
+        type: string
+      unique_chip_id:
+        description: 'Device unique chip ID (hex) for ADT payload'
+        required: false
+        default: '0x0'
+        type: string
+      defconfig:
+        description: 'Kernel defconfig'
+        required: false
+        default: 'nabu_ufs_gpu_metal_defconfig'
+        type: string
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout UniXNU-nabu
+        uses: actions/checkout@v4
+        with:
+          path: UniXNU-nabu
+
+      - name: Fetch IPSW input
+        run: |
+          mkdir -p inputs
+          curl -fL "${{ inputs.ipsw_url }}" -o inputs/input_file
+          if python3 -c "import zipfile, sys; z=zipfile.ZipFile('inputs/input_file'); sys.exit(0 if 'BuildManifest.plist' in z.namelist() and len(z.namelist()) <= 10 else 1)"; then
+            mv inputs/input_file inputs/ipsw-21h16-small.zip
+          else
+            python3 UniXNU-nabu/source-ci/prepare_ipsw_input.py \
+              --ipsw inputs/input_file \
+              --output inputs/ipsw-21h16-small.zip
+            rm -f inputs/input_file
+          fi
+          echo "UNIXNU_IPSW=$PWD/inputs/ipsw-21h16-small.zip" >> "$GITHUB_ENV"
+          echo "UNIXNU_UNIQUE_CHIP_ID=${{ inputs.unique_chip_id }}" >> "$GITHUB_ENV"
+
+      - name: Prepare UniXNU source tree
+        run: |
+          python3 UniXNU-nabu/source-ci/prepare_source.py --help || true
+          python3 UniXNU-nabu/source-ci/prepare_source.py --board-dir UniXNU-nabu --out UniXNU
+
+      - name: Build XNU kernel
+        working-directory: UniXNU
+        run: |
+          ./unixnu defconfig "${{ inputs.defconfig }}" -D ../UniXNU-nabu
+          ./unixnu build
+
+      - name: Package ESP payload
+        working-directory: UniXNU-nabu
+        run: |
+          bash scripts/package.sh ../UniXNU
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: unixnu-nabu-${{ inputs.defconfig }}
+          path: |
+            UniXNU/out/
+            UniXNU-nabu/out/
+          if-no-files-found: warn
