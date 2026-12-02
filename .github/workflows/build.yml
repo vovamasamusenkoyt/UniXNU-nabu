@@ -42,10 +42,20 @@ jobs:
           echo "UNIXNU_IPSW=$PWD/inputs/ipsw-21h16-small.zip" >> "$GITHUB_ENV"
           echo "UNIXNU_UNIQUE_CHIP_ID=${{ inputs.unique_chip_id }}" >> "$GITHUB_ENV"
 
+      - name: Checkout UniXNU upstream
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: 245aca1a9ec5b730b1cad80fade295800d2981f1
+          path: UniXNU
+
       - name: Prepare UniXNU source tree
         run: |
-          python3 UniXNU-nabu/source-ci/prepare_source.py --help || true
-          python3 UniXNU-nabu/source-ci/prepare_source.py --board-dir UniXNU-nabu --out UniXNU
+          python3 UniXNU-nabu/source-ci/prepare_source.py \
+            --upstream UniXNU \
+            --device UniXNU-nabu \
+            --report prepare-report.json \
+            --profile "${{ inputs.defconfig }}"
 
       - name: Build XNU kernel
         working-directory: UniXNU
