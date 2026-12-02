@@ -49,14 +49,6 @@ jobs:
           ref: 245aca1a9ec5b730b1cad80fade295800d2981f1
           path: UniXNU
 
-      - name: Prepare UniXNU source tree
-        run: |
-          python3 UniXNU-nabu/source-ci/prepare_source.py \
-            --upstream UniXNU \
-            --device UniXNU-nabu \
-            --report prepare-report.json \
-            --profile "${{ inputs.defconfig }}"
-
       - name: Build XNU kernel
         working-directory: UniXNU
         run: |
